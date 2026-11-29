@@ -69,11 +69,19 @@ Accuracy with 95% Wilson intervals:
 |---|---|---|---|
 | keyword | 100% (87–100%) | 40% (23–59%) | 33% (17–55%) |
 | no_tools (Haiku) | not run | 12% (4–30%) | 19% (8–40%) |
-| assistant (Haiku, prompt of Nov 12 a.m.) | not run | 92% (75–98%) | 86% (65–95%) |
+| assistant (Haiku, first prompt) | not run | 92% (75–98%) | 86% (65–95%) |
+| assistant (Haiku, revised prompt) | not run | 100% (87–100%) | 90% (71–97%) |
 
-In those assistant runs every unsupported claim was a labeling gap (a single well's yield
-filed as a median, the yield count filed as `well_count`), not a made-up number; 7 of 46
-first submissions leaked tool-call markup.
+The revised prompt and grader were tuned on these dev sets, so they overstate; the frozen
+test set is the honest number. Reading the first runs showed that every unsupported claim
+was a labeling gap (a single well's yield filed as a median, the yield count filed as
+`well_count`), not a made-up number. With labels for those added, the revised runs support
+99% and 100% of their claims; the one miss was a decade well count summed to 85 instead
+of 87. About 1 in 6 first `submit_answer` calls leak tool-call markup into the text; the
+retry fixes about half, and the repair step cleans the rest. Still failing: the assistant
+fixes swapped coordinates or a missing minus sign but doesn't tell the user. The sentence
+judge rates 97% and 100% of record-explanation sentences supported; it still needs
+checking against hand labels.
 
 ## Data policy
 
@@ -96,6 +104,7 @@ first submissions leaked tool-call markup.
 | `src/welldata/answers.py`, `scoring.py` | The structured answer format and the grader |
 | `src/welldata/systems.py`, `run_eval.py` | The three systems and the evaluation runner |
 | `src/welldata/faithfulness.py` | Sentence-level judge for record explanations, label export and judge-human agreement |
+| `src/welldata/yield_data.py`, `yield_models.py`, `yield_eval.py` | Yield model: dataset and splits, models, evaluation (see `docs/yield-model.md`) |
 | `tests/` | Unit tests, plus database tests that run in a throwaway schema |
 | `.github/workflows/ci.yml` | Runs all tests against PostGIS on every push and pull request |
 
