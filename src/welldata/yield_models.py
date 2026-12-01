@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.neighbors import BallTree
 
 
 class BaseRate:
@@ -25,20 +26,36 @@ class BaseRate:
         return np.full(len(data), self.p_)
 
 
+EARTH_RADIUS_MILES = 3958.8
+
+
+def _radians(data: pd.DataFrame) -> np.ndarray:
+    return np.radians(data[["latitude", "longitude"]].to_numpy(dtype=float))
+
+
 class NeighborShare:
-    """YOUR TURN (task 1): the share of the k nearest training wells, within max_miles,
-    that reach the target. Fall back to the training base rate when no training well is
-    within max_miles. See docs/yield-model.md."""
+    """The share of the k nearest training wells, within max_miles, that reach the
+    target. Falls back to the training base rate when no training well is within
+    max_miles."""
 
     def __init__(self, k: int = 20, max_miles: float = 5.0):
         self.k = k
         self.max_miles = max_miles
 
     def fit(self, train: pd.DataFrame) -> "NeighborShare":
-        raise NotImplementedError("Task 1 in docs/yield-model.md")
+        self.tree_ = BallTree(_radians(train), metric="haversine")
+        self.y_ = train["y"].to_numpy()
+        self.base_rate_ = float(self.y_.mean())
+        return self
 
     def predict_proba(self, data: pd.DataFrame) -> np.ndarray:
-        raise NotImplementedError("Task 1 in docs/yield-model.md")
+        k = min(self.k, len(self.y_))
+        dist, idx = self.tree_.query(_radians(data), k=k)
+        within = dist * EARTH_RADIUS_MILES <= self.max_miles
+        count = within.sum(axis=1)
+        reaching = (self.y_[idx] * within).sum(axis=1)
+        share = reaching / np.maximum(count, 1)
+        return np.where(count > 0, share, self.base_rate_)
 
 
 def make_logistic():
@@ -50,6 +67,6 @@ def make_logistic():
 # name -> a function that returns a new, unfitted model
 MODELS = {
     "base_rate": BaseRate,
-    # "neighbor_share": NeighborShare,   # add after task 1
+    "neighbor_share": NeighborShare,
     # "logistic": make_logistic,         # add after task 2
 }
