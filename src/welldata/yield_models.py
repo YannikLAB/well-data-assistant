@@ -38,9 +38,10 @@ class NeighborShare:
     target. Falls back to the training base rate when no training well is within
     max_miles."""
 
-    def __init__(self, k: int = 20, max_miles: float = 5.0):
+    def __init__(self, k: int = 20, max_miles: float = 5.0, m: float = 0.0):
         self.k = k
         self.max_miles = max_miles
+        self.m = m
 
     def fit(self, train: pd.DataFrame) -> "NeighborShare":
         self.tree_ = BallTree(_radians(train), metric="haversine")
@@ -54,7 +55,7 @@ class NeighborShare:
         within = dist * EARTH_RADIUS_MILES <= self.max_miles
         count = within.sum(axis=1)
         reaching = (self.y_[idx] * within).sum(axis=1)
-        share = reaching / np.maximum(count, 1)
+        share = (reaching + self.m * self.base_rate_) / np.maximum(count + self.m, 1)
         return np.where(count > 0, share, self.base_rate_)
 
 
@@ -68,5 +69,6 @@ def make_logistic():
 MODELS = {
     "base_rate": BaseRate,
     "neighbor_share": NeighborShare,
+    "neighbor_share_m5": lambda: NeighborShare(m=5),
     # "logistic": make_logistic,         # add after task 2
 }

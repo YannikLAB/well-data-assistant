@@ -50,6 +50,35 @@ def test_predictions_ignore_the_test_rows_labels():
     assert np.array_equal(model.predict_proba(test), model.predict_proba(test.drop(columns="y")))
 
 
+def wells_far_away(n, y=1):
+    """n training wells about 69 miles north of the center, all with label y."""
+    offsets = np.linspace(0.001, 0.005, n)
+    return pd.DataFrame({"latitude": CENTER_LAT + 1.0 + offsets, "longitude": CENTER_LON - offsets, "y": y})
+
+
+def test_shrinkage_pulls_a_share_from_few_neighbors_toward_the_base_rate():
+    # 3 wells in range, none reach the target; 9 far wells all do, so the base rate is 9/12 = 0.75.
+    train = pd.concat([wells_near_center([0, 0, 0]), wells_far_away(9)], ignore_index=True)
+    model = NeighborShare(k=3, m=5).fit(train)
+    preds = model.predict_proba(one_well(CENTER_LAT, CENTER_LON))
+    assert preds == pytest.approx([(0 + 5 * 0.75) / (3 + 5)])
+
+
+def test_shrinkage_matters_less_with_more_neighbors():
+    # 20 wells in range, none reach the target; 60 far wells do, so the base rate is 60/80 = 0.75.
+    train = pd.concat([wells_near_center([0] * 20), wells_far_away(60)], ignore_index=True)
+    model = NeighborShare(k=20, m=5).fit(train)
+    preds = model.predict_proba(one_well(CENTER_LAT, CENTER_LON))
+    assert preds == pytest.approx([(0 + 5 * 0.75) / (20 + 5)])
+
+
+def test_shrinkage_gives_the_base_rate_when_no_neighbor_is_in_range():
+    train = pd.concat([wells_near_center([0, 0, 0]), wells_far_away(9)], ignore_index=True)
+    model = NeighborShare(k=3, m=5).fit(train)
+    preds = model.predict_proba(one_well(CENTER_LAT - 1.0, CENTER_LON))   # 69 miles south of everything
+    assert preds == pytest.approx([0.75])
+
+
 def test_k_larger_than_the_training_set_uses_every_training_well():
     model = NeighborShare(k=20).fit(wells_near_center([1, 0, 1, 1]))
     preds = model.predict_proba(one_well(CENTER_LAT, CENTER_LON))
