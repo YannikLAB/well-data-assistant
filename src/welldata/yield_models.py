@@ -69,6 +69,6 @@ def make_logistic():
 MODELS = {
     "base_rate": BaseRate,
     "neighbor_share": NeighborShare,
-    "neighbor_share_m5": lambda: NeighborShare(m=5),
+    "neighbor_share_m2": lambda: NeighborShare(m=2),   # best of m = 1, 2, 5, 10 on the dev folds
     # "logistic": make_logistic,         # add after task 2
 }
